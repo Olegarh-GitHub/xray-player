@@ -33,25 +33,27 @@ Usage:  python tools/build_player.py [--skip-libs] [--skip-sounds]
 import argparse
 import json
 import math
-import os
 import re
 import shutil
 import struct
 import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ADDON = HERE.parent
-RESEARCH = Path(r'F:/Games/STALKER-OLR25/_olr_research/porting')
+ROOT = ADDON.parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from xray_env import ADDONS, GMOD, OLR_GAMEDATA, OLR_RESEARCH, STUDIOMDL
+
+RESEARCH = OLR_RESEARCH
 RAGDOLLS = RESEARCH / 'build' / 'ragdolls'
-GD = Path(r'F:/Games/STALKER-OLR25/gamedata')
+GD = OLR_GAMEDATA
 SRC_DIR = RAGDOLLS / 'actors' / 'hero' / 'stalker_hood'
 SRC_ANIMS = RAGDOLLS / 'actors' / 'hero' / 'stalker_military' / 'anims'
 META_ANIMS = RAGDOLLS / 'actors' / '03' / '4uvak' / 'meta.json'
 BUILD = RESEARCH / 'build' / 'xray_player' / 'player_stalker'
-RAGDOLL_ADDON = Path(r'E:/Steam/steamapps/common/GarrysMod/garrysmod/addons/olr_ragdolls_auto')
-STUDIOMDL = Path(r'E:/Steam/steamapps/common/GarrysMod/bin/studiomdl.exe')
-GMOD = Path(r'E:/Steam/steamapps/common/GarrysMod/garrysmod')
+RAGDOLL_ADDON = ADDONS / 'olr_ragdolls_auto'
 
 MODEL_REL = 'olr/player/stalker.mdl'
 LIB_RELS = [
@@ -126,6 +128,7 @@ def rot_y(deg):
     r = math.radians(deg)
     c, s = math.cos(r), math.sin(r)
     return [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+
 
 
 # ---------------------------------------------------------------- SMD

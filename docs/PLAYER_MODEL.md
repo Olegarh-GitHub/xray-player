@@ -29,6 +29,9 @@ xray_weapons»), исходники `xray_weapons` не изменяются.
 - Сырой SMD в соглашении Blender (`-Y` вперёд, `+X` влево, `+Z` вверх)
   движок рисует с `+X` вперёд и `+Y` влево при `angles = 0` — так же, как
   `models/player/kleiner.mdl`. Поэтому ref-меш используется **без поворота**.
+  Подтверждено живым тестом 23.12.2026: поворот геометрии и анимаций на
+  +90° вокруг Z рассинхронизировал движение и обзор (W вёл персонажа боком,
+  наклон головы уводил модель в сторону), поэтому такой поворот отменён.
 - OMF-анимации в этом пайплайне экспортированы лицом в `+Y` (на 180° от
   меша). В `tools/build_player.py` корневая кость `bip01_pelvis` каждой
   анимации повёрнута на 180° вокруг Z (`ANIM_ROOT_YAW_DEG`). Без этого
@@ -38,21 +41,13 @@ xray_weapons»), исходники `xray_weapons` не изменяются.
   как `rotate b c a`.
 - `eyes`: на `bip01_head`, середина `eye_left/eye_right`, в игре при
   `angles = 0` оси мировые.
-- `anim_attachment_RH/LH`: на `bip01_r_hand`/`bip01_l_hand`. Кадр
-  строится на позе прицеливания `norm_torso_2_aim_1`: `D` = направление
-  ствола (`bip01_r_hand -> bip01_l_finger1`), `up` = Z с ортогонализацией,
-  `left = up × D`; столбцы `(D, left, up)` дают **вертикально
-  ориентированный, совпадающий с персонажем кадр** (не зависит от крена
-  кисти). В игре `attachment` повёрнут как сам игрок, поэтому
-  `Config.worldmodel.angles = {0,-90,0}` компенсирует сырой
-  raw→game-сдвиг (`+X` модели → мировое `+X`) и наводит ствол вперёд, а
-  позиция attachment сдвинута так, чтобы компенсировать оригинальный
-  `Config.worldmodel.offset = {-0.026,-0.172,0}` из `xray_weapons`
-  (см. «Интеграция с xray_weapons») — итоговое смещение ствола относительно
-  правой кисти нулевое. Проверено в GMod: в стойке, беге, приседе и
-  перезарядке AK-74 удерживается обеими руками (кисти анимации и модель
-  совпадают). Смещение и углы по-прежнему крутятся в редакторе
-  «Утилиты → X-Ray Weapons» (если `xray_weapons` установлен).
+- `anim_attachment_RH/LH`: на `bip01_r_hand`/`bip01_l_hand`. Это кадр для
+  чужих плеермоделей без OLR-костей; для `stalker.mdl` основной путь —
+  `CWeapon::UpdateXForm()` в `xray_weapons` по `bip01_r_finger1` /
+  `bip01_l_finger1`. Оси ref-меша и анимаций используются как есть, без
+  дополнительного поворота на 90° (`Config.worldmodel.angles = {0,0,0}`).
+  Смещение и углы по-прежнему крутятся в редакторе «Утилиты → X-Ray
+  Weapons» (если `xray_weapons` установлен).
 
 ## Анимации
 
@@ -181,13 +176,16 @@ xray_weapons»), исходники `xray_weapons` не изменяются.
 - **Слот оружия**: `sh_player_anim.weaponSlot()` берёт `wep.Config.animSlot`,
   иначе `slotByClass`, иначе по `Config.holdType` (`ar2`/`rifle`/`smg` → 2,
   `pistol` → 1 и т.д.); у АК-74 из `xray_weapons` `holdType = "ar2"` → слот 2.
-- **Смещение worldmodel**: `xray_weapons` применяет
-  `Config.worldmodel.offset = {-0.026, -0.172, 0} м` в осях attachment
-  (Forward=+X, Right=−Y, Up=+Z). В `compute_attachments()` позиция
-  `anim_attachment_RH` сдвигается на `-R_local * q`, где
-  `q = (offF, -offR, offU) * 39.37`, что точно гасит это смещение. Если
-  поменять дефолты в `xray_test_rifle/shared.lua`, обновить
-  `WM_OFFSET_R/U/F` в `tools/build_player.py` и пересобрать модель.
+- **Размещение worldmodel**: для OLR-скелета `xray_weapons` повторяет
+  `CWeapon::UpdateXForm()` из X-Ray. Каждый кадр берутся кости
+  `bip01_r_finger1` (`weapon_bone0`) и `bip01_l_finger1`
+  (`weapon_bone1`; при перезарядке/клине — `bip01_r_finger11`,
+  `weapon_bone2`), направление ствола `D` строится от правой кисти к
+  левой, а крен — из локальной оси `Y` правой кости. Затем применяется
+  OLR `position = {-0.026, -0.172, 0} м` в осях X-Ray (X влево, Y вверх,
+  Z вперёд). `anim_attachment_RH` используется только как fallback для
+  чужих плеермоделей; его смещение в `compute_attachments()` поэтому больше
+  не задаёт основной хват АК-74.
 - **Покачивание вьюмодели**: рантайм-обёртка `Bobbing.Update` в
   `cl_player_camera.lua` (см. «Камера»).
 - **Остальные API `xray_weapons`** (состояние FSM `GetStateName`,
