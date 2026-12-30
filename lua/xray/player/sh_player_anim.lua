@@ -306,12 +306,14 @@ local function update(ply, velocity)
     if actionActive then
         desired = st.actionName
         meta = A.clips[desired]
-        -- The generated reload clips use idle legs. While moving, select a
-        -- precomposed reload+locomotion clip so walking/running legs continue.
-        if (st.actionHoldState == 'Reload' or st.actionHoldState == 'GrenadeReload'
-            or st.actionHoldState == 'Misfire') and baseState then
-            local baseReload = desired:gsub('_c$', '')
-            local variant = baseReload .. '_' .. baseState
+        -- The generated action clips use idle legs. While moving, select a
+        -- precomposed action+locomotion clip so walking/running legs continue.
+        local baseAction = desired:gsub('_c$', '')
+        local isReload = st.actionHoldState == 'Reload'
+            or st.actionHoldState == 'GrenadeReload' or st.actionHoldState == 'Misfire'
+        local isAttack = baseAction:match('_attack$') or baseAction:match('_attack_zoom$')
+        if (isReload or isAttack) and baseState then
+            local variant = baseAction .. '_' .. baseState
             if A.clips[variant] then
                 desired = variant
                 meta = A.clips[variant]

@@ -485,9 +485,10 @@ LEGS_STATES = [
 ]
 ACTION_CLIPS = ['attack_1', 'attack_0', 'attack_2', 'reload_0', 'reload_1', 'reload_2',
                 'draw_0', 'holster_0', 'drop_0']
-# Reload clips otherwise reuse idle legs, so walking does not stop during a
-# reload. Only locomotion states are combined; idle reloads already exist.
-RELOAD_MOVING_STATES = [
+# Upper-body actions otherwise reuse idle legs, so walking stops while
+# reloading or shooting. Only locomotion states are combined; idle actions
+# already exist.
+ACTION_MOVING_STATES = [
     'walk_fwd', 'walk_back', 'walk_ls', 'walk_rs',
     'run_fwd', 'run_back', 'run_ls', 'run_rs',
     'run_fwd_ls', 'run_fwd_rs', 'run_back_ls', 'run_back_rs',
@@ -627,19 +628,25 @@ def build_composed_anims():
                 if cflag:
                     meta['crouch'] = True
                 emit(f'p{slot}_{aname}{pfx}', data, False, meta)
-        # Reload + locomotion variants keep legs walking while the torso
-        # performs the reload action.
-        reload_torso = pick_clip(f'norm_torso_{slot}_reload_0')
-        if reload_torso:
-            reload_smd = clip(reload_torso)
-            for suffix in RELOAD_MOVING_STATES:
+        # Action + locomotion variants keep legs moving while the torso
+        # reloads or fires; idle versions already exist above.
+        for action_suffix, action_name, action_speed in (
+                ('reload_0', 'reload', 1.7),
+                ('attack_1', 'attack', 2.0),
+                ('attack_0', 'attack_zoom', 2.0)):
+            action_torso = pick_clip(f'norm_torso_{slot}_{action_suffix}')
+            if not action_torso:
+                continue
+            action_smd = clip(action_torso)
+            for suffix in ACTION_MOVING_STATES:
                 legs_item = next((x for x in LEGS_STATES if x[0] == suffix), None)
                 if not legs_item:
                     continue
                 _, legs_clip, _, _ = legs_item
-                data = compose_clips(legs_data[suffix], reload_smd, upper, action=True)
-                emit(f'p{slot}_reload_{suffix}', data, False, {
-                    'legs': legs_clip, 'torso': reload_torso, 'stride': 0.0, 'speed': 1.7,
+                data = compose_clips(legs_data[suffix], action_smd, upper, action=True)
+                emit(f'p{slot}_{action_name}_{suffix}', data, False, {
+                    'legs': legs_clip, 'torso': action_torso, 'stride': 0.0,
+                    'speed': action_speed,
                 })
 
     # death clips (full poses, raw clips with the root fix already applied)
