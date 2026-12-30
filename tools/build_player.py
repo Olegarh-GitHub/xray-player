@@ -485,6 +485,16 @@ LEGS_STATES = [
 ]
 ACTION_CLIPS = ['attack_1', 'attack_0', 'attack_2', 'reload_0', 'reload_1', 'reload_2',
                 'draw_0', 'holster_0', 'drop_0']
+# Reload clips otherwise reuse idle legs, so walking does not stop during a
+# reload. Only locomotion states are combined; idle reloads already exist.
+RELOAD_MOVING_STATES = [
+    'walk_fwd', 'walk_back', 'walk_ls', 'walk_rs',
+    'run_fwd', 'run_back', 'run_ls', 'run_rs',
+    'run_fwd_ls', 'run_fwd_rs', 'run_back_ls', 'run_back_rs',
+    'sprint_fwd', 'sprint_ls', 'sprint_rs',
+    'cwalk_fwd', 'cwalk_back', 'cwalk_ls', 'cwalk_rs',
+    'crun_fwd', 'crun_back', 'crun_ls', 'crun_rs',
+]
 ACTION_NAMES = {
     'attack_1': 'attack', 'attack_0': 'attack_zoom', 'attack_2': 'attack_end',
     'reload_0': 'reload', 'reload_1': 'reload1', 'reload_2': 'reload2',
@@ -617,6 +627,20 @@ def build_composed_anims():
                 if cflag:
                     meta['crouch'] = True
                 emit(f'p{slot}_{aname}{pfx}', data, False, meta)
+        # Reload + locomotion variants keep legs walking while the torso
+        # performs the reload action.
+        reload_torso = pick_clip(f'norm_torso_{slot}_reload_0')
+        if reload_torso:
+            reload_smd = clip(reload_torso)
+            for suffix in RELOAD_MOVING_STATES:
+                legs_item = next((x for x in LEGS_STATES if x[0] == suffix), None)
+                if not legs_item:
+                    continue
+                _, legs_clip, _, _ = legs_item
+                data = compose_clips(legs_data[suffix], reload_smd, upper, action=True)
+                emit(f'p{slot}_reload_{suffix}', data, False, {
+                    'legs': legs_clip, 'torso': reload_torso, 'stride': 0.0, 'speed': 1.7,
+                })
 
     # death clips (full poses, raw clips with the root fix already applied)
     for seq_name, src_name in (('p_death', 'norm_death_0'), ('p_death_crouch', 'cr_death_0')):
